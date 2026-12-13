@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>tantou.js プレビュー（Confluenceなし）</title>
+<!-- Confluenceのページにあるのと同じ meta。tantou.js はここからページIDとコンテキストパスを読む -->
+<meta name="ajs-page-id" content="500">
+<meta name="ajs-context-path" content="">
+<style>body{margin:24px;font:14px sans-serif;color:#1d2330}.note{color:#667085;font-size:13px;margin-bottom:16px}</style>
+</head>
+<body>
+<p class="note">開発用のプレビュー：fetch を差し替えて、Confluenceの REST API の代わりに架空のデータを返しています。保存はこのブラウザの localStorage に入ります。<br>
+<code>node build.js</code> のあと、このファイルをブラウザで開いて確認します（file:// で開けます）。</p>
+
+<script>
+/* ---------- 架空の Confluence ---------- */
+(function () {
+  const mention = (k) => '<ac:link><ri:user ri:userkey="' + k + '" /></ac:link>';
+  const pp = (cell) => '<p>概要&nbsp;…</p><ac:structured-macro ac:name="details" ac:schema-version="1"><ac:rich-text-body><table><tbody><tr><th>担当プランナー</th><td>' + cell + '</td></tr><tr><th>ステータス</th><td>レビュー中</td></tr></tbody></table></ac:rich-text-body></ac:structured-macro><p>本文 &amp; 補足</p>';
+  const USERS = { u01: "山田 花子", u02: "佐藤 健", u03: "鈴木 一郎", u04: "高橋 美咲", d01: "デザ 青木", d02: "デザ 井上", p01: "プロ 上田", p02: "プロ 遠藤" };
+  // 担当テーブルのページ（このページ 500 に置いた想定）。結合セルとメンションを含む
+  const SOURCE = '<h2>メモ</h2><table><tbody><tr><th>x</th></tr></tbody></table>' +
+    '<h2>リソース一覧</h2><table><tbody>' +
+    '<tr><th>画面</th><th>リソース名</th><th>プログラム名</th><th>UIデザイナー</th><th>UIプログラマー</th></tr>' +
+    '<tr><td rowspan="2">タイトル</td><td>UI_Title_Main</td><td rowspan="2">TitleScreen</td><td>' + mention("d01") + '</td><td>' + mention("p01") + '</td></tr>' +
+    '<tr><td>UI_Title_Press</td><td>' + mention("d01") + '</td><td>' + mention("p01") + '</td></tr>' +
+    '<tr><td rowspan="2">ホーム</td><td>UI_Home_Top</td><td>HomeView</td><td>' + mention("d02") + '</td><td>' + mention("p02") + '</td></tr>' +
+    '<tr><td>UI_Home_Banner</td><td>HomeBannerCtrl</td><td>' + mention("d02") + '</td><td>プロ 未定</td></tr>' +
+    '<tr><td>ショップ</td><td>UI_Shop_List</td><td>ShopListView</td><td>' + mention("d01") + '</td><td>' + mention("p02") + '</td></tr>' +
+    '<tr><td>バトル</td><td>UI_HUD_Life</td><td>HudLifeGauge</td><td>' + mention("d02") + '</td><td>' + mention("p01") + '</td></tr>' +
+    '<tr><td></td><td></td><td></td><td></td><td></td></tr>' +
+    '<tr><td>共通</td><td>UI_Dialog_Common</td><td>DialogBase</td><td>' + mention("d01") + '</td><td>' + mention("p01") + '</td></tr>' +
+    '</tbody></table>';
+  const anc = (...ps) => ps.map(([id, title]) => ({ id, title }));
+  const R = ["100", "UI仕様"], OUT = ["110", "アウトゲーム"], IN = ["120", "インゲーム"], C = ["200", "共通仕様"];
+  const SPECS = [
+    { id: "1001", title: "タイトル画面 仕様", ancestors: anc(R, OUT), storage: pp(mention("u01")) },
+    { id: "1002", title: "ホーム画面 仕様", ancestors: anc(R, OUT), storage: pp(mention("u01") + "&nbsp;" + mention("u03")) },
+    { id: "1003", title: "ショップ 仕様", ancestors: anc(R, OUT), storage: pp(mention("u03")) },
+    { id: "1004", title: "バトルHUD 仕様", ancestors: anc(R, IN), storage: pp(mention("u04")) },
+    { id: "1005", title: "リザルト 仕様", ancestors: anc(R, IN), storage: pp("田中さん") },
+    { id: "1006", title: "設定画面 仕様", ancestors: anc(R), storage: "<p>ページプロパティなし</p>" },
+    { id: "1007", title: "共通ダイアログ 仕様", ancestors: anc(C), storage: pp(mention("u03")) }
+  ];
+  const KEY = "tantou-preview-props";
+  let props; try { props = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) {}
+  if (!props) props = {
+    "tantou-links": { key: "tantou-links", value: { version: 2, chunks: 1, updated: "2026-12-12" }, version: { number: 3 } },
+    "tantou-links-0": { key: "tantou-links-0", value: { links: { "UI_Title_Main::TitleScreen": ["1001"], "UI_Home_Top::HomeView": ["1002", "1007"], "UI_HUD_Life::HudLifeGauge": ["1004", "1005"], "UI_Old::Gone": ["1003"], "UI_Shop_List::ShopListView": ["1003", "9999"] } }, version: { number: 3 } }
+  };
+  window.__mockProps = props;   // 確認用：保存の競合を試すときに触る
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(props)); } catch (e) {} };
+  const json = (o, status) => new Response(o == null ? "" : JSON.stringify(o), { status: status || 200, headers: { "content-type": "application/json" } });
+  const wait = () => new Promise((r) => setTimeout(r, 120));
+
+  window.fetch = async function (url, opt) {
+    await wait();
+    opt = opt || {};
+    const u = new URL(url, location.href), p = u.pathname, m = opt.method || "GET";
+    let mm;
+    if ((mm = /\/rest\/api\/content\/(\d+)$/.exec(p)) && m === "GET") {
+      if (mm[1] === "500") return json({ id: "500", title: "UI担当", body: { storage: { value: SOURCE } } });
+      const s = SPECS.find((x) => x.id === mm[1]);
+      return s ? json({ id: s.id, title: s.title, body: { storage: { value: s.storage } } }) : json(null, 404);
+    }
+    if (p.endsWith("/rest/api/content/search")) {
+      const start = +u.searchParams.get("start"), limit = +u.searchParams.get("limit");
+      return json({ results: SPECS.slice(start, start + limit).map((s) => ({ id: s.id, title: s.title, ancestors: s.ancestors, body: { storage: { value: s.storage } } })) });
+    }
+    if (p.endsWith("/rest/api/user")) {
+      const k = u.searchParams.get("key");
+      return USERS[k] ? json({ userKey: k, displayName: USERS[k] }) : json(null, 404);
+    }
+    if ((mm = /\/rest\/api\/content\/(\d+)\/property\/([^/]+)$/.exec(p))) {
+      const k = decodeURIComponent(mm[2]);
+      if (m === "GET") return props[k] ? json(props[k]) : json(null, 404);
+      if (m === "PUT") {
+        const b = JSON.parse(opt.body);
+        if (!props[k] || props[k].version.number + 1 !== b.version.number) return json({ message: "version conflict" }, 409);
+        props[k] = { key: k, value: b.value, version: { number: b.version.number } }; persist();
+        return json(props[k]);
+      }
+    }
+    if (/\/rest\/api\/content\/(\d+)\/property$/.test(p) && m === "POST") {
+      const b = JSON.parse(opt.body);
+      props[b.key] = { key: b.key, value: b.value, version: { number: 1 } }; persist();
+      return json(props[b.key]);
+    }
+    return json({ message: "not mocked: " + m + " " + p }, 500);
+  };
+})();
+</script>
+
+<!-- ここから下が、ConfluenceのHTMLマクロに書く内容と同じ -->
+<div id="tantou-table" data-include="100, 200" data-exclude="190">
+  <script type="application/json" class="tantou-config">
+  {
+    "source": {
+      "table": "リソース一覧",
+      "fields": {
+        "resource":   ["リソース名"],
+        "program":    ["プログラム名"],
+        "designer":   ["UIデザイナー"],
+        "programmer": ["UIプログラマー"],
+        "screen":     ["画面"]
+      }
+    },
+    "columns": [
+      { "type": "spec", "label": "仕様書" },
+      { "type": "planner", "label": "プランナー" },
+      { "field": "screen", "label": "画面" },
+      { "field": "designer", "label": "デザイナー" },
+      { "field": "programmer", "label": "プログラマー" },
+      { "field": "resource", "label": "リソース", "mono": true },
+      { "field": "program", "label": "プログラム", "mono": true }
+    ]
+  }
+  </script>
+</div>
+<script src="../dist/tantou.js"></script>
+</body>
+</html>

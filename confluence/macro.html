@@ -1,0 +1,30 @@
+<!--
+  担当表：ConfluenceのHTMLマクロに、このファイルの中身をそのまま貼る。
+  事前に dist/tantou.js をこのページに添付しておくこと（詳しくは docs/setup.md）。
+
+  data-include … 仕様書を取ってくる配下（ページIDかURL、カンマ区切りで複数）
+  data-exclude … 除外する配下（その配下もまとめて外れる）
+  tantou-config … テーブルの形や列の並び。書かなかった項目は既定値になる（docs/config.md）
+-->
+<div id="tantou-table"
+     data-include="100, 200"
+     data-exclude="190, 195">
+  <script type="application/json" class="tantou-config">
+  {
+    "source": {
+      "type": "confluence-table",
+      "pageId": "",
+      "table": 0,
+      "headerRow": 0,
+      "fields": {
+        "resource":   ["リソース", "リソース名"],
+        "program":    ["プログラム", "プログラム名"],
+        "designer":   ["デザイナー", "UIデザイナー"],
+        "programmer": ["プログラマー", "UIプログラマー"]
+      },
+      "key": ["resource", "program"]
+    }
+  }
+  </script>
+</div>
+<script src="/download/attachments/このページのID/tantou.js"></script>

@@ -1,0 +1,7 @@
+{
+  "name": "tantou",
+  "version": "0.1.0",
+  "private": true,
+  "description": "担当表（Confluence HTMLマクロ用）",
+  "scripts": { "build": "node build.js" }
+}
