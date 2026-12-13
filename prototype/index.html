@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>担当表 プロトタイプ</title>
+<meta name="claude:search" content="Confluence用の担当表のプロトタイプ。ふだんは閲覧用の表で、編集ボタンを押すとリソースとプログラムの行ごとに仕様書を紐付けられる。担当プランナーは仕様書のページプロパティから読み取る。白地に青のアクセントの、小さな文字で詰まった業務ツール画面。">
+<style>
+:root[data-theme],:root{color-scheme:light}
+:root{--bg:#fff;--surface:#f4f6f9;--fg:#1d2330;--muted:#667085;--line:#d6dbe3;--accent:#1f5fbf;--accent-fg:#fff;--warn-bg:#fff4e0;--warn-fg:#8a4b00;--gap:#e24b4a;--ok:#1d7a4f;
+  --font:"Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;--mono:"SFMono-Regular",Consolas,"Menlo",monospace;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 var(--font);overflow-x:clip}
+h1{font-size:17px;margin:0}h2{font-size:15px;margin:0 0 4px}
+button,input,select{font:inherit;color:inherit}
+button{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+button:disabled{opacity:.5;cursor:default}button:disabled:hover{border-color:var(--line)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input[type=search],select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.muted,.note{color:var(--muted);font-size:13px}
+pre{overflow-x:auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.app{max-width:1240px;margin:0 auto;padding:12px;display:grid;gap:10px}
+.demo-bar{font-size:13px;color:var(--muted)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.head .sub{color:var(--muted);font-size:13px}
+
+/* 絞り込み：件数つきのセグメント */
+.fseg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--surface);border-radius:999px;padding:3px}
+.fseg button{border:0;background:none;border-radius:999px;padding:4px 12px;font-size:13px;color:var(--muted)}
+.fseg button b{margin-left:4px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.fseg button.alert b{color:var(--gap)}
+.fseg button.on{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tools .grow{flex:1 1 220px}
+.tools input[type=search]{width:100%}
+body:not(.editing) .ed,body:not(.editing) .ck,body.editing #edit{display:none!important}
+.banner{padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}
+.banner b{font-weight:600}
+.bulk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto;color:var(--fg)}
+.bulk select{max-width:220px}
+
+/* 表 */
+.tbl{border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}
+thead th{border-top:0;background:var(--surface);font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#f8f9fb}
+tbody tr:hover{background:#eef2f8}
+tr.sel{background:color-mix(in srgb,var(--accent) 8%,transparent)!important}
+th.ck,td.ck{width:36px;text-align:center;padding-inline:6px}
+/* チェックボックスは自前で描く（ブラウザやテーマの設定で黒くならないように） */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;margin:0;width:16px;height:16px;border:1.5px solid #98a2b3;border-radius:4px;background:#fff;cursor:pointer;display:inline-grid;place-content:center;vertical-align:middle}
+input[type=checkbox]:hover{border-color:var(--accent)}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after{content:"";width:8px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+code.r{font:13px/1.4 var(--mono);overflow-wrap:anywhere}
+.spec{font-weight:600}
+a.spec{color:var(--accent);text-decoration:none}a.spec:hover{text-decoration:underline}
+.who{display:inline-block;margin-right:6px}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:var(--surface);color:var(--muted);white-space:nowrap}
+.t-un{color:var(--gap);border-color:color-mix(in srgb,var(--gap) 45%,transparent);background:color-mix(in srgb,var(--gap) 8%,transparent)}
+.t-q{color:var(--warn-fg);border-color:transparent;background:var(--warn-bg)}
+.t-x{color:var(--bg);background:var(--fg);border-color:var(--fg)}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;text-align:left;border-color:var(--accent);border-radius:8px}
+.pick.empty{border-color:var(--gap);border-style:dashed;color:var(--gap)}
+.pick::after{content:"▾";color:var(--muted)}
+.specs{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.specs .ln{display:flex;align-items:center;min-height:26px}
+td{vertical-align:top!important}
+tbody td{padding-top:9px}tbody td:nth-child(2),tbody td:nth-child(3){padding-top:7px}td.ck{padding-top:11px!important}
+.chip{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);font-weight:600;font-size:13px}
+.chip-x{border:0;background:none;padding:0 6px;border-radius:999px;color:var(--muted);line-height:1.4}
+.chip-x:hover{color:var(--gap);background:var(--bg)}
+.specs .pick{width:auto;padding:3px 10px}
+.pick:not(.empty){border-style:dashed;color:var(--accent)}
+.pick::after{content:none}
+.pop li button{flex-direction:row!important;gap:8px}
+.pop .ckm{width:16px;flex:none;color:var(--accent);font-weight:700}
+.pop .tx{display:flex;flex-direction:column}
+.pop-foot{padding:6px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
+.empty-row td{text-align:center;color:var(--muted);padding:24px}
+
+/* 仕様書の候補（業務カウントダウンの候補リストと同じ形） */
+.pop{position:absolute;z-index:20;width:min(320px,92vw);background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:4px}
+.pop input{width:100%;margin-bottom:4px}
+.pop ul{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+.pop li button{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;border-radius:6px;padding:8px 10px;background:none;text-align:left}
+.pop li button:hover{background:var(--surface)}
+.pop li button.cur{color:var(--accent);font-weight:600}
+.pop li small{color:var(--muted);font-size:12px;font-weight:400}
+.pop li:last-child button[data-id=""]{border-top:1px solid var(--line);border-radius:0 0 6px 6px;color:var(--gap)}
+
+/* PC想定：狭い画面でも行列のまま、横にスクロール */
+.tbl{overflow-x:auto}
+table{min-width:960px}
+td{white-space:nowrap}
+td:nth-child(2),td:nth-child(3){white-space:normal}
+
+/* 下のカード */
+.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:10px;align-items:start}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}
+.card-title{font-weight:600}
+.card p{margin:0}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.list li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list li .grow{flex:1 1 160px}
+.cap{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+.cfg label{display:grid;gap:4px;font-size:13px;color:var(--fg)}
+.cfg input{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}
+.label{font-size:13px;color:var(--muted);margin-bottom:4px}
+.list li.tr-ex,.list li.tr-none{color:var(--muted)}
+.list li.tr-ex .grow{text-decoration:line-through}
+.list li.tr-root{background:var(--surface);font-weight:600}
+.json{margin:0;padding:10px 12px;background:var(--surface);border-radius:8px;font:13px/1.5 var(--mono);max-height:300px}
+</style>
+</head>
+<body>
+<div id="tantou-table" data-include="100, 200" data-exclude="190, 195" hidden></div>
+<div class="app">
+  <div class="demo-bar">プレビュー（架空のデータ・ブラウザ内だけで動きます）</div>
+
+  <header class="head">
+    <h1>担当表</h1>
+    <span class="sub">仕様書・プランナー・デザイナー・プログラマー・リソース・プログラム</span>
+  </header>
+
+  <div class="tools">
+    <div class="fseg" id="stats" role="group" aria-label="絞り込み"></div>
+    <div class="grow"><input type="search" id="q" placeholder="リソース・プログラム・担当者・仕様書で検索" aria-label="検索"></div>
+    <button class="primary" id="edit">編集</button>
+    <span class="ed"><button id="undo" disabled>元に戻す</button></span>
+    <span class="ed"><button id="reset">サンプルに戻す</button></span>
+    <span class="ed"><button id="cancel">キャンセル</button></span>
+    <span class="ed"><button class="primary" id="save">保存して終了</button></span>
+  </div>
+
+  <div class="banner ed">
+    <span><b>編集中</b>：「保存して終了」を押すまで保存されません<span id="dirty"></span></span>
+    <div class="bulk" id="bulk" hidden>
+      <b id="selN">0行</b>を
+      <select id="bulkSel" aria-label="一括設定する仕様書"></select>
+      <button class="primary" id="bulkApply">を追加</button>
+      <button id="bulkRemove">を外す</button><button id="bulkClear">すべて外す</button>
+    </div>
+  </div>
+
+  <div class="tbl">
+    <table>
+      <thead><tr>
+        <th class="ck"><input type="checkbox" id="all" aria-label="表示中をすべて選択"></th>
+        <th style="min-width:200px">仕様書</th><th>プランナー</th><th>デザイナー</th><th>プログラマー</th><th>リソース</th><th>プログラム</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="lower">
+    <section class="card" style="grid-column:1/-1">
+      <div class="card-title">取得範囲（HTMLマクロで指定）</div>
+      <p class="muted">仕様書の候補にするページを、「取得する配下」と「除外する配下」で決めます。どちらもページIDかページのURLを、カンマ区切りで複数指定できます。除外したページは、その配下もまとめて外れます。プロトタイプではここで書き換えて試せます。</p>
+      <div class="cfg">
+        <label>取得する配下 <span class="muted">data-include</span><input type="text" id="cfgInc" autocomplete="off"></label>
+        <label>除外する配下 <span class="muted">data-exclude</span><input type="text" id="cfgExc" autocomplete="off"></label>
+      </div>
+      <div class="cfg-grid">
+        <div><div class="label">ページツリー（ダミー）</div><ul class="list" id="tree"></ul></div>
+        <div>
+          <div class="cap"><span class="label">HTMLマクロに書く内容</span><button id="copyMacro">コピー</button></div>
+          <pre class="json" id="macro"></pre>
+          <div class="label" style="margin-top:8px">実際の取得に使う検索条件（CQL）</div>
+          <pre class="json" id="cql" style="white-space:pre-wrap"></pre>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-title">仕様書の読み取り結果</div>
+      <p class="muted">親ページ配下の子ページ。ページプロパティの「担当プランナー」行にあるメンションを読みます。</p>
+      <ul class="list" id="specs"></ul>
+    </section>
+    <section class="card">
+      <div class="card-title">紐付け切れ</div>
+      <p class="muted">保存済みの紐付けのうち、リソース名・プログラム名が担当テーブルから消えたもの。</p>
+      <ul class="list" id="orphans"></ul>
+      <div class="card-title" style="margin-top:6px">Content Property に保存される内容</div>
+      <div class="cap"><span class="muted" id="size"></span><button id="copy">コピー</button></div>
+      <pre class="json" id="json"></pre>
+    </section>
+  </div>
+</div>
+<script>
+{
+// ---- ダミーデータ（実装では担当テーブルのページ・子ページ・ユーザーAPIから取得） ----
+const USERS={u01:"山田 花子",u02:"佐藤 健",u03:"鈴木 一郎",u04:"高橋 美咲"};
+const pp=(cells)=>`<p>概要…</p><ac:structured-macro ac:name="details"><ac:rich-text-body><table><tbody><tr><th>担当プランナー</th><td>${cells}</td></tr><tr><th>ステータス</th><td>レビュー中</td></tr></tbody></table></ac:rich-text-body></ac:structured-macro><p>本文…</p>`;
+const mention=k=>`<ac:link><ri:user ri:userkey="${k}"/></ac:link>`;
+const F="<p>子ページの一覧</p>";
+const ALL=[
+  {id:"100",parent:null,title:"UI仕様",storage:F},
+  {id:"110",parent:"100",title:"アウトゲーム",storage:F},
+  {id:"1001",parent:"110",title:"タイトル画面 仕様",storage:pp(mention("u01"))},
+  {id:"1002",parent:"110",title:"ホーム画面 仕様",storage:pp(mention("u01")+"&nbsp;"+mention("u03"))},
+  {id:"1003",parent:"110",title:"ショップ 仕様",storage:pp(mention("u03"))},
+  {id:"1008",parent:"110",title:"フレンド 仕様",storage:pp("")},
+  {id:"120",parent:"100",title:"インゲーム",storage:F},
+  {id:"1004",parent:"120",title:"バトルHUD 仕様",storage:pp(mention("u04"))},
+  {id:"1005",parent:"120",title:"リザルト 仕様",storage:pp("田中さん")},
+  {id:"130",parent:"100",title:"システム",storage:F},
+  {id:"1006",parent:"130",title:"設定画面 仕様",storage:"<p>ページプロパティなし</p>"},
+  {id:"190",parent:"100",title:"アーカイブ",storage:F},
+  {id:"1901",parent:"190",title:"旧ショップ 仕様",storage:pp(mention("u02"))},
+  {id:"1902",parent:"190",title:"旧ホーム 仕様",storage:pp(mention("u02"))},
+  {id:"195",parent:"100",title:"テンプレート",storage:F},
+  {id:"1951",parent:"195",title:"仕様書テンプレート",storage:pp("")},
+  {id:"200",parent:null,title:"共通仕様",storage:F},
+  {id:"1007",parent:"200",title:"共通ダイアログ 仕様",storage:pp(mention("u03"))}
+];
+const BY=Object.fromEntries(ALL.map(p=>[p.id,p]));
+const ancestors=id=>{const a=[];let p=BY[id]?.parent;while(p){a.push(p);p=BY[p]?.parent}return a};
+const depth=id=>ancestors(id).length;
+const ROWS=[
+  ["UI_Title_Main","TitleScreen","デザA","プロA"],["UI_Title_Press","TitleScreen","デザA","プロA"],
+  ["UI_Home_Top","HomeView","デザB","プロB"],["UI_Home_Banner","HomeBannerCtrl","デザB","プロC"],
+  ["UI_Shop_List","ShopListView","デザC","プロB"],["UI_Shop_Detail","ShopDetailView","デザC","プロB"],
+  ["UI_HUD_Life","HudLifeGauge","デザA","プロD"],["UI_HUD_Map","HudMiniMap","デザD","プロD"],
+  ["UI_Result_Win","ResultView","デザD","プロC"],["UI_Option_Top","OptionView","デザB","プロA"],
+  ["UI_Dialog_Common","DialogBase","デザC","プロC"],["UI_Friend_List","FriendListView","デザD","プロB"],
+  ["UI_Friend_Req","FriendRequestView","デザD","プロB"],["UI_Loading","LoadingView","デザA","プロD"]
+].map(([res,prog,des,pg])=>({res,prog,des,pg,key:res+"::"+prog}));
+const SAMPLE={version:2,links:{"UI_Title_Main::TitleScreen":["1001"],"UI_Title_Press::TitleScreen":["1001"],"UI_Home_Top::HomeView":["1002","1007"],"UI_Shop_List::ShopListView":["1003"],"UI_HUD_Life::HudLifeGauge":["1004","1005"],"UI_Result_Win::ResultView":["1005"],"UI_Option_Top::OptionView":["1006"],"UI_Dialog_Common::DialogBase":["9999"],"UI_Friend_List::FriendListView":["1008"],"UI_Shop_Detail::ShopDetailView":["1901"],"UI_Home_Bnr::HomeBannerCtrl":["1002"]},updated:"2026-12-12"};
+
+// ---- ページプロパティから担当プランナーを読む ----
+function readPlanner(storage){
+  const xml=`<r xmlns:ac="a" xmlns:ri="r">${storage.replace(/&nbsp;/g,"&#160;")}</r>`;
+  const doc=new DOMParser().parseFromString(xml,"application/xml");
+  if(doc.getElementsByTagName("parsererror").length)return{st:"err"};
+  const macros=[...doc.getElementsByTagName("ac:structured-macro")].filter(m=>m.getAttribute("ac:name")==="details");
+  if(!macros.length)return{st:"noprop"};
+  for(const m of macros)for(const tr of m.getElementsByTagName("tr")){
+    const c=[...tr.children];
+    if(c.length<2||c[0].textContent.trim()!=="担当プランナー")continue;
+    const keys=[...c[1].getElementsByTagName("ri:user")].map(u=>u.getAttribute("ri:userkey"));
+    if(keys.length)return{st:"ok",names:keys.map(k=>USERS[k]||"不明なユーザー")};
+    return{st:c[1].textContent.trim()?"text":"blank"};
+  }
+  return{st:"norow"};
+}
+const CF_BASE="https://confluence.example.co.jp";
+const pageUrl=id=>`${CF_BASE}/pages/viewpage.action?pageId=${encodeURIComponent(id)}`;
+const specLink=(id,t)=>`<a class="spec" href="${pageUrl(id)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+const SPEC=Object.fromEntries(ALL.map(p=>[p.id,{...p,pl:readPlanner(p.storage)}]));
+// ---- 取得範囲：HTMLマクロの data-include / data-exclude（ページIDかページのURLを、カンマ・空白・改行で区切って複数） ----
+const parseIds=str=>String(str||"").split(/[\s,、]+/).filter(Boolean).map(x=>(/pageId=(\d+)/.exec(x)||/\/pages\/(\d+)/.exec(x)||[])[1]||x.replace(/\D/g,"")).filter(Boolean);
+const macroEl=document.getElementById("tantou-table");
+let CFG={include:parseIds(macroEl.dataset.include),exclude:parseIds(macroEl.dataset.exclude)};
+const pageState=id=>{
+  const up=ancestors(id);
+  if(CFG.exclude.includes(id)||up.some(a=>CFG.exclude.includes(a)))return"ex";
+  return up.some(a=>CFG.include.includes(a))?"in":CFG.include.includes(id)?"root":"none";
+};
+let PAGES=[];
+const pathOf=id=>{const up=ancestors(id).reverse();return up.map(a=>BY[a].title).join(" / ")};
+function scope(){PAGES=ALL.filter(p=>pageState(p.id)==="in")}
+const cql=()=>{const L=a=>a.join(",");let q=`type=page AND ancestor IN (${L(CFG.include)||"-"})`;if(CFG.exclude.length)q+=` AND NOT ancestor IN (${L(CFG.exclude)}) AND id NOT IN (${L(CFG.exclude)})`;return q};
+scope();
+const PL_MSG={noprop:"ページプロパティなし",norow:"「担当プランナー」行なし",text:"文字入力（メンションでない）",blank:"空欄",err:"本文を読めない"};
+
+// ---- 状態 ----
+const LS="tantou-proto-v2";
+let store;try{store=JSON.parse(localStorage.getItem(LS))}catch(e){}
+if(!store||!store.links)store=structuredClone(SAMPLE);
+for(const k in store.links)if(!Array.isArray(store.links[k]))store.links[k]=[store.links[k]];   // 1件だけの古い形式を配列に
+store.version=2;
+const hist=[];let filter="all",sel=new Set(),editing=false,snap=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+function commit(fn){if(!editing)return;hist.push(JSON.stringify(store.links));if(hist.length>50)hist.shift();fn();render()}
+function setEdit(on){editing=on;document.body.classList.toggle("editing",on);hist.length=0;sel.clear();closePop();render()}
+const changed=()=>snap!==null&&JSON.stringify(store.links)!==snap;
+
+const ids=k=>store.links[k]||[];
+const valid=k=>ids(k).filter(id=>SPEC[id]&&PAGES.includes(BY[id]));   // 仕様書なし・範囲外は数えない
+function rowState(r){
+  const ss=valid(r.key).map(id=>SPEC[id]);
+  if(!ss.length)return{k:"un",ss};
+  return{k:ss.every(s=>s.pl.st==="ok")?"ok":"q",ss};
+}
+const tag=(c,t)=>`<span class="tag ${c}">${t}</span>`;
+
+function render(){
+  const states=ROWS.map(r=>({r,st:rowState(r)}));
+  const n={all:ROWS.length,un:0,q:0};
+  states.forEach(({st})=>{if(st.k==="un")n.un++;if(st.k==="q")n.q++});
+  const orph=Object.keys(store.links).filter(k=>!ROWS.some(r=>r.key===k));
+  $("stats").innerHTML=[["all","すべて"],["un","未紐付け"],["q","プランナー不明"]].map(([k,l])=>
+    `<button class="${filter===k?"on":""} ${k!=="all"&&n[k]?"alert":""}" data-f="${k}" aria-pressed="${filter===k}">${l}<b>${n[k]}</b></button>`).join("");
+
+  const q=$("q").value.trim().toLowerCase();
+  const vis=states.filter(({r,st})=>{
+    if(filter==="un"&&st.k!=="un")return false;
+    if(filter==="q"&&st.k!=="q")return false;
+    if(!q)return true;
+    const hay=[r.res,r.prog,r.des,r.pg,...st.ss.flatMap(s=>[s.title,...(s.pl.names||[])])].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+  $("rows").innerHTML=vis.length?vis.map(({r,st})=>{
+    let spec,pl;
+    const key=esc(r.key);
+    if(editing){
+      spec=`<div class="specs">${st.ss.map(s=>`<span class="ln"><span class="chip">${esc(s.title)}<button class="chip-x" data-rm="${key}" data-id="${s.id}" aria-label="${esc(s.title)}を外す">×</button></span></span>`).join("")}<button class="pick ${st.ss.length?"":"empty"}" data-k="${key}">${st.ss.length?"＋ 追加":"仕様書を選ぶ"}</button></div>`;
+    }else spec=st.ss.length?`<div class="specs">${st.ss.map(s=>`<span class="ln">${specLink(s.id,s.title)}</span>`).join("")}</div>`:`<div class="specs"><span class="ln">${tag("t-un","未紐付け")}</span></div>`;
+    if(st.k==="un")pl=`<div class="specs"><span class="ln">—</span></div>`;
+    else{
+      // 仕様書1つにつき1行。仕様書の欄と同じ高さでそろえる
+      pl=`<div class="specs">${st.ss.map(s=>`<span class="ln">${s.pl.st==="ok"?esc(s.pl.names.join("、")):tag("t-q","不明")}</span>`).join("")}</div>`;
+    }
+    const on=sel.has(r.key);
+    return`<tr class="${on?"sel":""}"><td class="ck"><input type="checkbox" data-sel="${key}" ${on?"checked":""} aria-label="${esc(r.res)}を選択"></td>
+      <td>${spec}</td><td>${pl}</td><td>${esc(r.des)}</td><td>${esc(r.pg)}</td>
+      <td><code class="r">${esc(r.res)}</code></td><td><code class="r">${esc(r.prog)}</code></td></tr>`;
+  }).join(""):`<tr class="empty-row"><td colspan="7">該当する行はありません</td></tr>`;
+  $("all").checked=vis.length>0&&vis.every(({r})=>sel.has(r.key));
+
+  $("bulk").hidden=!sel.size;$("selN").textContent=sel.size+"行";
+  $("undo").disabled=!hist.length;
+  $("dirty").textContent=changed()?"・未保存の変更あり":"";
+
+  $("specs").innerHTML=PAGES.map(p=>{const s=SPEC[p.id],c=ROWS.filter(r=>ids(r.key).includes(p.id)).length;
+    return`<li><span class="grow">${specLink(p.id,p.title)}<br><span class="note">ID ${p.id}・${c}行に紐付け</span></span>${s.pl.st==="ok"?esc(s.pl.names.join("、")):tag("t-q",PL_MSG[s.pl.st])}</li>`}).join("");
+  $("orphans").innerHTML=orph.length?orph.map(k=>`<li><span class="grow"><code class="r">${esc(k)}</code><br><span class="note">→ ${esc(ids(k).map(id=>SPEC[id]?.title||"ID "+id).join("、"))}</span></span>${editing?`<button class="btn" data-del="${esc(k)}">削除</button>`:""}</li>`).join(""):`<li class="muted">ありません</li>`;
+  const js=JSON.stringify(store,null,2);
+  $("json").textContent=js;$("size").textContent=`${new Blob([js]).size} bytes・最終更新 ${store.updated||"-"}`;
+}
+function setLinks(key,list){list=[...new Set(list)];if(list.length)store.links[key]=list;else delete store.links[key]}
+
+// ---- 仕様書ピッカー（複数選べる。押すたびに付け外し、外側を押すかEscで閉じる） ----
+let pop=null;
+function closePop(){if(pop){pop.remove();pop=null}}
+function openPop(btn){
+  closePop();const key=btn.dataset.k;
+  pop=document.createElement("div");pop.className="pop";
+  pop.innerHTML=`<input type="search" placeholder="仕様書を検索" aria-label="仕様書を検索"><ul></ul><div class="pop-foot muted">複数選べます</div>`;
+  document.body.append(pop);
+  const r=btn.getBoundingClientRect();
+  pop.style.top=(scrollY+r.bottom+4)+"px";pop.style.left=Math.max(8,Math.min(scrollX+r.left,scrollX+innerWidth-pop.offsetWidth-8))+"px";
+  const inp=pop.querySelector("input"),ul=pop.querySelector("ul");
+  const draw=()=>{const q=inp.value.trim().toLowerCase(),cur=ids(key);
+    const list=PAGES.filter(p=>!q||p.title.toLowerCase().includes(q));
+    ul.innerHTML=list.map(p=>{const on=cur.includes(p.id);return`<li><button data-id="${p.id}" class="${on?"cur":""}" aria-pressed="${on}"><span class="ckm">${on?"✓":""}</span><span class="tx">${esc(p.title)}<small>${esc(pathOf(p.id))}・${SPEC[p.id].pl.st==="ok"?esc(SPEC[p.id].pl.names.join("、")):"プランナー不明"}</small></span></button></li>`}).join("")||`<li class="muted" style="padding:8px 10px">見つかりません</li>`};
+  draw();inp.addEventListener("input",draw);inp.focus();
+  ul.addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;
+    const id=b.dataset.id,cur=valid(key);
+    commit(()=>setLinks(key,cur.includes(id)?cur.filter(x=>x!==id):[...cur,id]));draw()});
+  pop.addEventListener("keydown",e=>{if(e.key==="Escape"){closePop();document.querySelector(`.pick[data-k="${CSS.escape(key)}"]`)?.focus()}});
+}
+
+// ---- イベント ----
+const ST_LABEL={in:["取得",""],ex:["除外","t-un"],root:["起点","t-x"],none:["対象外",""]};
+function renderScope(){
+  $("bulkSel").innerHTML=PAGES.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join("");
+  $("tree").innerHTML=ALL.map(p=>{const st=pageState(p.id),[l,c]=ST_LABEL[st];
+    return`<li class="tr-${st}" style="padding-left:${10+depth(p.id)*18}px"><span class="grow">${esc(p.title)} <span class="muted">${p.id}</span></span><span class="tag ${c}">${l}</span></li>`}).join("");
+  $("cql").textContent=cql();
+  const attr=a=>a.join(",");
+  $("macro").textContent=`<div id="tantou-table"\n     data-include="${attr(CFG.include)}"\n     data-exclude="${attr(CFG.exclude)}"></div>\n<script src="/download/attachments/<このページのID>/tantou.js"><\/script>`;
+}
+$("cfgInc").value=CFG.include.join(", ");$("cfgExc").value=CFG.exclude.join(", ");
+for(const id of ["cfgInc","cfgExc"])$(id).addEventListener("input",()=>{CFG={include:parseIds($("cfgInc").value),exclude:parseIds($("cfgExc").value)};scope();renderScope();render()});
+$("copyMacro").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("macro").textContent);$("copyMacro").textContent="コピーしました"}catch(e){$("copyMacro").textContent="コピーできません"}setTimeout(()=>$("copyMacro").textContent="コピー",1500)});
+renderScope();
+document.addEventListener("click",e=>{
+  const t=e.target;
+  if(t.closest(".pick")){e.stopPropagation();openPop(t.closest(".pick"));return}
+  if(pop&&!e.composedPath().includes(pop))closePop();
+  const f=t.closest("[data-f]");if(f){filter=f.dataset.f;render()}
+  const rm=t.closest("[data-rm]");if(rm){const k=rm.dataset.rm,id=rm.dataset.id;commit(()=>setLinks(k,valid(k).filter(x=>x!==id)));return}
+  const d=t.closest("[data-del]");if(d)commit(()=>delete store.links[d.dataset.del]);
+});
+$("rows").addEventListener("change",e=>{const k=e.target.dataset.sel;if(!k)return;e.target.checked?sel.add(k):sel.delete(k);render()});
+$("all").addEventListener("change",e=>{document.querySelectorAll("[data-sel]").forEach(c=>e.target.checked?sel.add(c.dataset.sel):sel.delete(c.dataset.sel));render()});
+$("q").addEventListener("input",render);
+$("bulkApply").addEventListener("click",()=>{const id=$("bulkSel").value;commit(()=>sel.forEach(k=>setLinks(k,[...valid(k),id])));sel.clear();render()});
+$("bulkRemove").addEventListener("click",()=>{const id=$("bulkSel").value;commit(()=>sel.forEach(k=>setLinks(k,valid(k).filter(x=>x!==id))));sel.clear();render()});
+$("bulkClear").addEventListener("click",()=>{commit(()=>sel.forEach(k=>delete store.links[k]));sel.clear();render()});
+$("undo").addEventListener("click",()=>{if(!hist.length)return;store.links=JSON.parse(hist.pop());render()});
+$("edit").addEventListener("click",()=>{snap=JSON.stringify(store.links);setEdit(true)});
+$("save").addEventListener("click",()=>{if(changed())store.updated=today();try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}snap=null;setEdit(false)});
+$("cancel").addEventListener("click",()=>{if(snap!==null)store.links=JSON.parse(snap);snap=null;setEdit(false)});
+$("reset").addEventListener("click",()=>{commit(()=>{store.links=structuredClone(SAMPLE.links)})});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("json").textContent);$("copy").textContent="コピーしました"}catch(e){$("copy").textContent="コピーできません"}setTimeout(()=>$("copy").textContent="コピー",1500)});
+render();
+}
+</script>
+</body>
+</html>
